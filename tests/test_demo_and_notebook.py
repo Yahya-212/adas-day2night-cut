@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 from pathlib import Path
+import re
 
 from PIL import Image
 import pytest
@@ -34,6 +35,11 @@ def test_colab_notebook_is_valid_nbformat4() -> None:
         "drive.mount",
         "/content/drive/MyDrive/adas-day2night-cut",
         "/content/data",
+        "Yahya-212/adas-day2night-cut.git",
+        "KAGGLE_API_TOKEN",
+        "access_token",
+        "getpass",
+        "userdata",
         "kagglehub",
         "kaggle.json",
         "--resume",
@@ -49,6 +55,8 @@ def test_colab_notebook_is_valid_nbformat4() -> None:
         "src.detection.evaluate_night",
     ):
         assert marker in joined_source, f"Missing expected marker '{marker}' in Colab notebook."
+    assert "<your-username>" not in joined_source
+    assert re.search(r"KGAT_[A-Za-z0-9_-]{10,}", joined_source) is None, "Secret Kaggle token found in notebook!"
 
 
 def test_kaggle_notebook_is_valid_nbformat4() -> None:
