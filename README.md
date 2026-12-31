@@ -151,6 +151,9 @@ Open [notebooks/kaggle_train_pipeline.ipynb](notebooks/kaggle_train_pipeline.ipy
 | **CUT Latency (`640×360`, `B=1`)** | ONNX Runtime (`CPUExecutionProvider`) | `721.78 ms` (`1.39 FPS`) |
 | **ONNX Parity (`opset=17`)** | PyTorch vs ORT (`256×256` / `640×360`) | `max_abs_diff = 4.38e-5` / **`2.48e-4`** (**PASS**) |
 
+![CUT Day-to-Night Translation Grid (Epoch 50, 640x360)](docs/assets/cut_day2night_grid.png)
+*Top row: real BDD100K daytime frames (`640×360`). Bottom row: unpaired CUT translations at Epoch 50 preserving object geometry while synthesizing nighttime lighting, headlights, and taillights.*
+
 ### 2. 2D Quality Filter (`quality_filter_summary.json` — DINOv2 `448×252` + OpenCLIP)
 
 - **Thresholds calibrated on `fake_night` (verified against `night_train`)**: `tau_geom = 0.7500`, `tau_night = 0.0812`
@@ -159,6 +162,10 @@ Open [notebooks/kaggle_train_pipeline.ipynb](notebooks/kaggle_train_pipeline.ipy
   - **Rejected — geometric failure (`S_geom < tau_geom`)**: `651` (`21.7%`)
   - **Rejected — nocturnal failure (`S_night < tau_night`)**: `651` (`21.7%`)
   - **Rejected — both**: `99` (`3.3%`)
+
+![2D Quality Filter Scatter Plot (DINOv2 S_geom vs OpenCLIP S_night)](docs/assets/quality_filter_2d_scatter.png)
+
+![2D Quality Filter Kept vs Rejected Examples](docs/assets/quality_filter_examples.png)
 
 ### 3. Night Detection Ablation on Frozen `night_test` (1,000 Real Night Images, 3 Seeds)
 
@@ -179,6 +186,14 @@ All four regimes trained with **YOLOv8n** (`imgsz=640`, `batch=16`), locked Ultr
 | **Exp 2** — Classical Aug | `0.5545 ± 0.0010` | `0.3091 ± 0.0084` | `0.2891 ± 0.0101` | `0.2956 ± 0.0370` | `0.2030 ± 0.0047` | `0.3935 ± 0.0040` |
 | **Exp 3** — CUT Raw | `0.5674 ± 0.0037` | `0.3591 ± 0.0077` | `0.3490 ± 0.0131` | **`0.3691 ± 0.0153`** | `0.1352 ± 0.0057` | `0.4055 ± 0.0046` |
 | **Exp 4** — CUT + 2D Filter | **`0.5677 ± 0.0016`** | **`0.3598 ± 0.0100`** | **`0.3492 ± 0.0111`** | `0.3377 ± 0.0069` | `0.1557 ± 0.0055` | **`0.4243 ± 0.0011`** |
+
+#### Qualitative Comparisons on Frozen `night_test` (`Exp 1` vs `Exp 2` vs `Exp 4`)
+
+![Night Detection Comparison — Dark Pedestrian Recovery](docs/assets/night_overlay_pedestrian.png)
+*Hard urban night scene: **Exp 4 (CUT + 2D Filter)** detects the dark crossing pedestrian (`0.43`) and traffic sign (`0.47`) missed by both **Exp 1 (Baseline)** and **Exp 2 (Classical Aug)**.*
+
+![Night Detection Comparison — Dark Vehicle & Fewer False Positives](docs/assets/night_overlay_compare.png)
+*Low-light intersection: **Exp 4** detects the dark vehicle on the right (`car 0.53`) and avoids the brake-light false positive (`traffic light 0.26`) produced by **Exp 2**.*
 
 ### Key Findings & Error Analysis
 
