@@ -1,0 +1,97 @@
+project:
+  name: "adas-day2night-cut"
+  seed: 42
+
+paths:
+  bdd100k_root: "/kaggle/input/bdd100k-dataset"
+  processed_root: "data/bdd100k_processed"
+  fake_night_dir: "data/fake_night"
+  fake_night_filtered_dir: "data/fake_night_filtered"
+  results_dir: "results"
+
+data:
+  image_width: 640
+  image_height: 360
+  jpeg_quality: 95
+  seed: 42
+  min_box_area_px: 4.0
+  classes:
+    - "car"
+    - "pedestrian"
+    - "truck"
+    - "bus"
+    - "traffic light"
+    - "traffic sign"
+  class_aliases:
+    person: "pedestrian"
+  splits:
+    day_train:
+      source_split: "train"
+      timeofday: "daytime"
+      max_samples: 3000
+    night_train:
+      source_split: "train"
+      timeofday: "night"
+      max_samples: 3000
+    day_val:
+      source_split: "val"
+      timeofday: "daytime"
+      max_samples: 500
+    night_test:
+      source_split: "val"
+      timeofday: "night"
+      max_samples: 1000
+
+cut:
+  crop_size: 256
+  infer_width: 640
+  infer_height: 360
+  num_res_blocks: 6
+  ngf: 64
+  ndf: 64
+  # Contrainte technique #3 : blocs sémantiques nommés (jamais d'indices plats fragiles)
+  nce_layers:
+    - "stem"
+    - "down1"
+    - "down2"
+    - "res_block_1"
+    - "res_block_4"
+  nce_num_patches: 256
+  nce_feat_dim: 256
+  nce_temperature: 0.07
+  lambda_gan: 1.0
+  lambda_nce: 1.0
+  lambda_idt: 1.0
+  epochs: 50
+  batch_size: 4
+  lr: 0.0002
+  betas: [0.5, 0.999]
+  onnx_opset: 17
+
+mining:
+  dinov2_model: "dinov2_vits14"
+  # Contrainte technique #2 : 448 = 32*14, 252 = 18*14, ratio 16:9 exact
+  dinov2_input_width: 448
+  dinov2_input_height: 252
+  dinov2_patch_size: 14
+  openclip_model: "ViT-B-32"
+  openclip_pretrained: "laion2b_s34b_b79k"
+  night_prompts:
+    - "a nighttime road driving scene with car headlights and streetlights"
+  day_prompts:
+    - "a bright daytime road driving scene under sunlight"
+  keep_quantile_geom: 0.25
+  keep_quantile_night: 0.25
+
+detection:
+  model: "yolov8n.pt"
+  imgsz: 640
+  batch_size: 16
+  # Contrainte technique #1 : budget égal de pas de gradient sur les 4 régimes
+  target_steps: 9375
+  seeds: [42, 123, 2024]
+  # Règle J5 : mêmes hyperparamètres photométriques par défaut Ultralytics sur les 4 régimes
+  ultralytics_photometric:
+    hsv_h: 0.015
+    hsv_s: 0.7
+    hsv_v: 0.4

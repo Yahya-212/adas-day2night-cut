@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Datasets & training outputs
+data/
+runs/
+*.pt
+*.pth
+*.onnx
+*.onnx.data
+*.ckpt
+*.zip
+
+# Generated result artifacts (keep directory)
+results/*
+!results/.gitkeep
+
+# Notebooks & OS
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db
