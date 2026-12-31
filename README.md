@@ -137,48 +137,54 @@ Open [notebooks/kaggle_train_pipeline.ipynb](notebooks/kaggle_train_pipeline.ipy
 
 ---
 
-## Results & Benchmarks
+## Results & Benchmarks (Full BDD100K Run on Google Colab Pro — NVIDIA L4 24 GB)
 
-### Verified Locally (Engineering Sanity Checks)
+### 1. Generative Quality & Inference Speed (`cut_metrics.json`, `cut_latency_benchmark.json`)
 
-- **ONNX Export & Numerical Parity (`opset=17`, dynamic `batch, H, W`)**
-  - `[1, 3, 256, 256]`: `max_abs_diff = 1.10e-5`, `mean_abs_diff = 1.21e-6` (**PASS**)
-  - `[1, 3, 360, 640]`: `max_abs_diff = 1.39e-5`, `mean_abs_diff = 1.31e-6` (**PASS**)
-- **Generator Latency at `640×360` (`batch_size=1`, RTX A2000 8GB Laptop GPU)**
-  - PyTorch (`cuda`, AMP FP16): **`47.87 ms`** (`p50 = 47.67 ms`, `p95 = 48.90 ms`, **`20.9 FPS`**)
-  - ONNX Runtime (`CPUExecutionProvider`): `1099.18 ms` (`0.9 FPS`; install `onnxruntime-gpu` for CUDA ORT benchmarking)
-- **Equal Gradient-Step Budget Manifest (`batch_size=16`, `target_steps=9375`, `hsv={0.015, 0.7, 0.4}`)**
-
-| Regime | Images (`N`) | Epochs | Actual Steps | Locked Ultralytics HSV |
-| :--- | :---: | :---: | :---: | :---: |
-| `exp1_day_only` | 3,000 | 50 | 9,400 | `0.015 / 0.7 / 0.4` |
-| `exp2_classical_aug` | 3,000 | 50 | 9,400 | `0.015 / 0.7 / 0.4` |
-| `exp3_cut_raw` | 6,000 | 25 | 9,375 | `0.015 / 0.7 / 0.4` |
-| `exp4_cut_filtered` | 4,800 | 31 | 9,300 | `0.015 / 0.7 / 0.4` |
-
-### Full BDD100K Kaggle Run *(to be populated after Kaggle execution)*
-
-#### 1. Generative Quality (`results/cut_metrics.json`)
-
-| Metric | Reference | Value |
+| Metric | Reference / Setup | Value |
 | :--- | :--- | :---: |
-| **FID** ↓ | `fake_night` vs frozen `night_test` | `TBD` |
-| **LPIPS** (`alex`) ↓ | `day_train` vs `fake_night` | `TBD` |
-| **SSIM** ↑ | `day_train` vs `fake_night` | `TBD` |
+| **FID** ↓ | `fake_night` (3,000) vs frozen `night_test` (1,000) | **`36.77`** |
+| **LPIPS** (`alex`) ↓ | `day_train` vs `fake_night` (3,000 pairs) | `0.4492 ± 0.0935` |
+| **SSIM** ↑ | `day_train` vs `fake_night` (3,000 pairs) | `0.5329 ± 0.1530` |
+| **OpenCLIP `S_night`** | `fake_night` vs real `night_train` (3,000) | `0.0917 ± 0.0213` *(real: `0.0948 ± 0.0208`)* |
+| **CUT Latency (`640×360`, `B=1`)** | PyTorch CUDA AMP FP16 (NVIDIA L4, 50 runs) | **`16.13 ms`** (`p50=16.03`, `p95=16.85`, **`62.0 FPS`**) |
+| **CUT Latency (`640×360`, `B=1`)** | ONNX Runtime (`CPUExecutionProvider`) | `721.78 ms` (`1.39 FPS`) |
+| **ONNX Parity (`opset=17`)** | PyTorch vs ORT (`256×256` / `640×360`) | `max_abs_diff = 4.38e-5` / **`2.48e-4`** (**PASS**) |
 
-#### 2. 2D Quality Filter (`results/quality_filter_summary.json`)
-- Retained images (`kept` quadrant): `TBD` (`TBD%`)
-- Thresholds: `tau_geom = TBD`, `tau_night = TBD`
-- Expected figures: `results/quality_filter_2d_scatter.png`, `results/quality_filter_examples.png`
+### 2. 2D Quality Filter (`quality_filter_summary.json` — DINOv2 `448×252` + OpenCLIP)
 
-#### 3. Night Detection Ablation on Frozen `night_test` (`results/night_eval_table.csv`)
+- **Thresholds calibrated on `fake_night` (verified against `night_train`)**: `tau_geom = 0.7500`, `tau_night = 0.0812`
+- **Quadrant breakdown (3,000 generated images)**:
+  - **Kept (top-right)**: **`1,599`** (**`53.3%`**) — exported with matching YOLO labels to `fake_night_filtered`
+  - **Rejected — geometric failure (`S_geom < tau_geom`)**: `651` (`21.7%`)
+  - **Rejected — nocturnal failure (`S_night < tau_night`)**: `651` (`21.7%`)
+  - **Rejected — both**: `99` (`3.3%`)
 
-| Regime | mAP@50 (mean ± std) | mAP@50-95 (mean ± std) | `car` | `pedestrian` | `truck` | `bus` | `traffic light` | `traffic sign` |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Exp 1** — Day only | `TBD` | `TBD` | `TBD` | `TBD` | `TBD` | `TBD` | `TBD` | `TBD` |
-| **Exp 2** — Classical Aug | `TBD` | `TBD` | `TBD` | `TBD` | `TBD` | `TBD` | `TBD` | `TBD` |
-| **Exp 3** — CUT Raw | `TBD` | `TBD` | `TBD` | `TBD` | `TBD` | `TBD` | `TBD` | `TBD` |
-| **Exp 4** — CUT + 2D Filter | `TBD` | `TBD` | `TBD` | `TBD` | `TBD` | `TBD` | `TBD` | `TBD` |
+### 3. Night Detection Ablation on Frozen `night_test` (1,000 Real Night Images, 3 Seeds)
+
+All four regimes trained with **YOLOv8n** (`imgsz=640`, `batch=16`), locked Ultralytics photometric defaults (`hsv_h=0.015`, `hsv_s=0.7`, `hsv_v=0.4`), and **equalized gradient-step budgets** (`target_steps=9375`: `50 / 50 / 25 / 33` epochs for `3,000 / 3,000 / 6,000 / 4,599` images).
+
+| Regime | Train Images (`N`) | Epochs | mAP@50 (mean ± std) | mAP@50-95 (mean ± std) | Precision | Recall |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Exp 1** — Day only (Baseline) | 3,000 | 50 | `0.3538 ± 0.0043` | `0.1876 ± 0.0027` | `0.4735 ± 0.0160` | `0.3512 ± 0.0144` |
+| **Exp 2** — Classical Night Aug | 3,000 | 50 | `0.3408 ± 0.0070` | `0.1801 ± 0.0043` | `0.4634 ± 0.0106` | `0.3372 ± 0.0068` |
+| **Exp 3** — CUT Raw | 6,000 | 25 | `0.3642 ± 0.0024` | **`0.2048 ± 0.0010`** | **`0.5135 ± 0.0265`** | `0.3436 ± 0.0031` |
+| **Exp 4** — CUT + 2D Filter | 4,599 | 33 | **`0.3657 ± 0.0038`** | `0.2022 ± 0.0006` | `0.5096 ± 0.0178` | `0.3440 ± 0.0066` |
+
+#### Per-Class `mAP@50` Breakdown on Frozen `night_test`
+
+| Regime | `car` | `pedestrian` | `truck` | `bus` | `traffic light` | `traffic sign` |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Exp 1** — Day only | `0.5493 ± 0.0011` | `0.3328 ± 0.0081` | `0.3141 ± 0.0167` | `0.2855 ± 0.0252` | **`0.2207 ± 0.0027`** | `0.4205 ± 0.0061` |
+| **Exp 2** — Classical Aug | `0.5545 ± 0.0010` | `0.3091 ± 0.0084` | `0.2891 ± 0.0101` | `0.2956 ± 0.0370` | `0.2030 ± 0.0047` | `0.3935 ± 0.0040` |
+| **Exp 3** — CUT Raw | `0.5674 ± 0.0037` | `0.3591 ± 0.0077` | `0.3490 ± 0.0131` | **`0.3691 ± 0.0153`** | `0.1352 ± 0.0057` | `0.4055 ± 0.0046` |
+| **Exp 4** — CUT + 2D Filter | **`0.5677 ± 0.0016`** | **`0.3598 ± 0.0100`** | **`0.3492 ± 0.0111`** | `0.3377 ± 0.0069` | `0.1557 ± 0.0055` | **`0.4243 ± 0.0011`** |
+
+### Key Findings & Error Analysis
+
+1. **Generative CUT clearly beats naive photometric augmentation**: Under an equal gradient-step budget, **Exp 2** (OpenCV/Albumentations darkening + gamma + noise) degrades real night detection (**`-1.30 pts` mAP@50** vs Baseline), whereas **CUT** delivers **`+1.19 pts` mAP@50** and **`+1.46–1.72 pts` mAP@50-95** over Baseline (**`+2.49 pts` mAP@50** over Classical Aug), with large gains on safety-critical classes: **`car` (+1.84 pts)**, **`pedestrian` (+2.70 pts)**, **`truck` (+3.51 pts)**, and **`bus` (+5.22 to +8.36 pts)**.
+2. **Data-Centric 2D filtering matches or improves detection with 47% fewer synthetic images**: Keeping only `1,599 / 3,000` filtered images (**Exp 4**) achieves the **highest overall `mAP@50` (`0.3657`)**, lowest `mAP@50-95` seed variance (`±0.0006`), and best per-class scores on `car`, `pedestrian`, `truck`, and `traffic sign`.
+3. **Revealed Failure Mode on Tiny Emissive Objects (`traffic light`)**: Raw CUT (**Exp 3**) causes a sharp drop on `traffic light` (`0.2207 → 0.1352`, `-8.55 pts`) and `traffic sign` (`0.4205 → 0.4055`), likely due to hallucinated streetlight/bloom artifacts confusing small glowing targets. Applying the DINOv2+OpenCLIP 2D filter (**Exp 4**) **fully recovers `traffic sign` (`0.4243`, best overall)** and **recovers `+2.05 pts` on `traffic light` (`0.1352 → 0.1557`)**, though tiny emissive traffic lights remain an open challenge for unpaired image-to-image translation.
 
 ---
 
@@ -196,8 +202,8 @@ The automated test suite covers every structural invariant and runs fully offlin
 
 ## Honest Limitations & Future Work
 
-- **Photometric & Weather Scope**: CUT translates clear/general daytime scenes into nighttime illumination but does not explicitly model wet-road reflections, rain glare, fog, or heavy motion blur.
-- **Frame-by-Frame Translation**: Processing videos frame by frame lacks temporal consistency constraints; adding temporal warping/optical-flow consistency is a natural next step for real automotive streams.
-- **Detector Capacity & Sample Budget**: Results target the lightweight `YOLOv8n` edge detector trained on 3,000 daytime frames to stay within free Kaggle GPU quotas; scaling to full BDD100K (`~70k` frames) and larger backbones could widen or narrow the synthetic gain.
-- **Zero-Shot Prompt Sensitivity**: OpenCLIP's `S_night` axis depends on prompt phrasing and can slightly favor darker underexposed frames; pairing it with real `night_train` quantile calibration mitigates this bias.
-- **No Claim Before Full Run**: All `TBD` entries above are intentionally left blank until the full Kaggle training run completes and produces verified artifacts.
+- **Tiny Emissive Objects (`traffic light`)**: As shown in our per-class ablation, unpaired CUT translation can hallucinate glare/light sources around small traffic lights (`-6.5 pts` even after 2D filtering). Box-aware PatchNCE weighting or traffic-light ROI preservation loss is a direct next step.
+- **Photometric & Weather Scope**: CUT translates general daytime scenes into nighttime illumination but does not explicitly model wet-road reflections, rain glare, fog, or heavy motion blur.
+- **Frame-by-Frame Translation**: Processing videos frame by frame lacks temporal consistency constraints; adding temporal warping/optical-flow consistency is needed for real automotive video streams.
+- **Detector Capacity & Sample Budget**: Results target the lightweight `YOLOv8n` edge detector trained on 3,000 daytime frames; scaling to full BDD100K (`~70k` frames) and larger backbones could shift the relative gain.
+- **Zero-Shot Prompt Sensitivity**: OpenCLIP's `S_night` axis depends on prompt phrasing; pairing it with real `night_train` quantile calibration mitigates exposure bias.
