@@ -13,7 +13,7 @@ venv/
 env/
 
 # Datasets & training outputs
-data/
+/data/
 runs/
 *.pt
 *.pth
