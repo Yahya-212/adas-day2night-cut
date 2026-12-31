@@ -15,7 +15,11 @@ from src.detection.classical_night_aug import (
     apply_classical_night_aug,
     generate_classical_night_dataset,
 )
-from src.detection.evaluate_night import aggregate_seed_metrics, render_comparative_overlay
+from src.detection.evaluate_night import (
+    aggregate_seed_metrics,
+    build_night_test_yaml,
+    render_comparative_overlay,
+)
 from src.detection.train_ablation import (
     REGIMES,
     compute_equal_budget_epochs,
@@ -176,3 +180,18 @@ def test_evaluate_night_aggregation_and_overlays(tmp_path: Path) -> None:
     with Image.open(overlay_path) as im:
         assert im.width == 640 * 3
         assert im.height == 360 + 28
+
+
+def test_build_night_test_yaml_includes_required_ultralytics_keys(tmp_path: Path) -> None:
+    import yaml
+
+    yaml_path = build_night_test_yaml(
+        processed_root=tmp_path / "bdd",
+        classes=ADAS_CLASSES,
+        output_path=tmp_path / "night_test_eval.yaml",
+    )
+    data = yaml.safe_load(yaml_path.read_text(encoding="utf-8"))
+    for key in ("train", "val", "test", "names"):
+        assert key in data
+    assert data["train"] == data["val"] == data["test"]
+    assert data["test"].endswith("images/night_test")

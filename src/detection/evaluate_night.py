@@ -42,6 +42,7 @@ def build_night_test_yaml(
     """Create a strict evaluation YAML pointing exclusively to frozen ``night_test``."""
     night_test_imgs = (Path(processed_root) / "images" / "night_test").resolve().as_posix()
     payload = {
+        "train": night_test_imgs,
         "val": night_test_imgs,
         "test": night_test_imgs,
         "names": {idx: name for idx, name in enumerate(classes)},
