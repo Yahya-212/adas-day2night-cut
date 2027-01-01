@@ -182,7 +182,7 @@ def render_comparative_overlay(
         panel = Image.new("RGB", (w, h + header_h), color=(20, 24, 30))
         panel.paste(base_img, (0, header_h))
         draw = ImageDraw.Draw(panel)
-        draw.text((8, 7), f"{regime_name}  |  {len(boxes)} détections", fill=(245, 245, 245))
+        draw.text((8, 7), f"{regime_name}  |  {len(boxes)} detections", fill=(245, 245, 245))
 
         for det in boxes:
             x1, y1, x2, y2 = (int(round(v)) for v in det["xyxy"])

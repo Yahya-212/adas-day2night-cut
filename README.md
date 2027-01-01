@@ -128,7 +128,7 @@ python -m src.app.demo
 
 Open [notebooks/colab_train_pipeline.ipynb](notebooks/colab_train_pipeline.ipynb) on **Google Colab Pro** with an **L4** or **A100** GPU runtime:
 - Mounts **Google Drive** (`/content/drive/MyDrive/adas-day2night-cut/`) to persist CUT/YOLO checkpoints, ONNX weights, and all `results/` artifacts across disconnects.
-- Downloads **BDD100K** from Kaggle (`kagglehub` or `kaggle.json`) directly onto Colab's fast local SSD (`/content/data/bdd100k`) to avoid Drive I/O bottlenecks.
+- Downloads **BDD100K** from Kaggle via **`kagglehub`** (supporting modern `KAGGLE_API_TOKEN` via Colab Secrets, `~/.kaggle/access_token`, or interactive `getpass`, as well as legacy `kaggle.json`) directly onto Colab's fast local SSD (`/content/data/bdd100k`) to avoid Drive I/O bottlenecks.
 - Enables AMP FP16, auto-tunes batch size / workers from VRAM, and automatically resumes CUT training via `--resume` if a checkpoint already exists on Drive.
 
 ### Alternative: Kaggle GPU (T4 / P100)
